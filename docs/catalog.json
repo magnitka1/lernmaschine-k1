@@ -1,8 +1,40 @@
 {
  "subjects": [
-  {"id": "latein", "name": "Latein", "color": "#9e2a24",
-   "items": [{"pack": "lat-l10", "title": "Lektion 10: Das Kapitol", "sub": "Vokabeln, Stammformen, Formen, Sätze"}]},
-  {"id": "englisch", "name": "Englisch", "color": "#1d3a6e",
-   "items": [{"pack": "eng-u1-2", "title": "Unit 1 und 2", "sub": "Vokabeln in Themen, Lückensätze, Schreiben"}]}
+  {
+   "id": "latein",
+   "name": "Latein",
+   "color": "#9e2a24",
+   "items": [
+    {
+     "pack": "lat-l10",
+     "title": "Lektion 10: Das Kapitol",
+     "sub": "Vokabeln, Stammformen, Formen, Sätze"
+    }
+   ]
+  },
+  {
+   "id": "englisch",
+   "name": "Englisch",
+   "color": "#1d3a6e",
+   "items": [
+    {
+     "pack": "eng-u1-2",
+     "title": "Unit 1 und 2",
+     "sub": "Vokabeln in Themen, Lückensätze, Schreiben"
+    }
+   ]
+  },
+  {
+   "id": "deutsch",
+   "name": "Deutsch",
+   "color": "#a35a00",
+   "items": [
+    {
+     "pack": "de-verb-ka",
+     "title": "Das Verb: Modi und Aktiv/Passiv",
+     "sub": "Wortarten, Imperativ, Konjunktiv I und II, indirekte Rede – Quiz in 5 Blöcken"
+    }
+   ]
+  }
  ]
 }
