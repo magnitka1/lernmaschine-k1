@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lernmaschine</title>
+<style>
+body{margin:0;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;color:#333;background:#f6f4f0}
+p{max-width:22em;text-align:center;padding:20px}a{color:#1d3a6e}
+</style>
+<script src="lib/lm.js"></script>
+</head>
+<body>
+<p id="m">Lade …</p>
+<script>
+(async function () {
+  var m = document.getElementById("m");
+  var id = new URLSearchParams(location.search).get("p") || "";
+  if (!LM.supported) { m.textContent = "Dieses Gerät wird nicht unterstützt."; return; }
+  if (!LM.key()) { location.replace("./"); return; }
+  var pack;
+  try { pack = await LM.open(id); }
+  catch (e) {
+    m.innerHTML = "Der Inhalt konnte nicht geladen werden.<br><small>" + String(e.message || e).replace(/</g, "&lt;") +
+      "</small><br><br><a href='./'>Zur Übersicht</a>";
+    return;
+  }
+  var back = '<a href="./" id="lm-back" aria-label="Zur Übersicht">‹ Übersicht</a>' +
+    '<style>#lm-back{position:fixed;z-index:9999;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));' +
+    'padding:8px 14px;border-radius:999px;background:rgba(30,30,30,.82);color:#fff;font:600 14px/1 system-ui,sans-serif;' +
+    'text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}body{padding-bottom:56px}</style>';
+  var html = pack.html
+    .replace(/<head([^>]*)>/i, '<head$1><script src="lib/inside.js"><\/script>')
+    .replace(/<body([^>]*)>/i, "<body$1>" + back);
+  document.open();
+  document.write(html);
+  document.close();
+})();
+</script>
+</body>
+</html>

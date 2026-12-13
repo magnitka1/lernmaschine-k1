@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24443a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lernen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Lernmaschine</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#141613);--card:light-dark(#fff,#1f221e);--ink:light-dark(#1e2320,#eef0ec);
+--mut:light-dark(#5f6862,#a5ada7);--line:light-dark(#e2ddd2,#343832);--acc:light-dark(#24443a,#8cc2ad);--err:light-dark(#b3261e,#f08a82)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+header{background:var(--acc);color:light-dark(#fff,#10130f);padding:calc(22px + env(safe-area-inset-top)) 0 22px}
+header h1{margin:0;font-size:26px;letter-spacing:.01em}
+header p{margin:2px 0 0;opacity:.85;font-size:15px}
+main{padding:22px 0 40px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+a.tile{display:block;text-decoration:none;color:inherit;background:var(--card);border:1.5px solid var(--line);border-left:8px solid var(--c);
+border-radius:14px;padding:16px 16px 14px;min-height:96px;transition:transform .1s}
+a.tile:active{transform:scale(.98)}
+a.tile b{display:block;font-size:18px;line-height:1.3}
+a.tile span{display:block;color:var(--mut);font-size:14px;margin-top:4px}
+a.tile em{display:inline-block;font-style:normal;font-size:12px;margin-top:8px;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:20px;margin-top:6px}
+.card h2{margin-top:0}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 18px;background:var(--acc);color:light-dark(#fff,#10130f);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+textarea{width:100%;font:14px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:84px;margin:8px 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#msg{min-height:1.5em;margin-top:10px;font-weight:500}
+#msg.err{color:var(--err)}
+#cam{display:none;margin-top:14px}
+#cam video{width:100%;max-height:60vh;border-radius:12px;background:#000;object-fit:cover}
+.muted{color:var(--mut);font-size:14px}
+details{margin-top:34px;color:var(--mut);font-size:14px}
+details button{margin-top:10px;font-size:14px;padding:8px 12px}
+[hidden]{display:none!important}
+</style>
+<script src="lib/lm.js"></script>
+</head>
+<body>
+<header><div class="wrap"><h1>Lernmaschine</h1><p id="sub">Wähle aus, was du üben möchtest.</p></div></header>
+<main class="wrap">
+  <section id="setup" hidden>
+    <div class="card">
+      <h2>Gerät einrichten</h2>
+      <p>Dieses Gerät braucht einmalig den Schlüssel. Scanne den QR-Code vom Schlüssel-Blatt.</p>
+      <div class="row"><button id="scan">QR-Code scannen</button></div>
+      <div id="cam"><video id="vid" playsinline muted></video><p class="muted">Halte den QR-Code ins Bild.</p>
+        <button class="ghost" id="stop">Abbrechen</button></div>
+      <p class="muted" style="margin-top:22px">Oder den Schlüssel bzw. den Link einfügen:</p>
+      <textarea id="ta" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Schlüssel"></textarea>
+      <button class="ghost" id="ok">Schlüssel übernehmen</button>
+      <div id="msg" role="status"></div>
+    </div>
+  </section>
+  <section id="list" hidden></section>
+  <details id="opts" hidden><summary>Einstellungen</summary>
+    <p>Inhalte werden beim Öffnen automatisch aktualisiert.</p>
+    <div class="row"><button class="ghost" id="reload">Jetzt neu laden</button>
+    <button class="ghost" id="reset">Gerät neu einrichten</button></div>
+  </details>
+</main>
+<script src="lib/jsQR.js" defer></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $("msg");
+  function say(t, err) { msg.textContent = t || ""; msg.className = err ? "err" : ""; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function when(t) {
+    if (!t) return "";
+    var d = Math.floor((Date.now() - t) / 864e5);
+    return d <= 0 ? "zuletzt heute" : d === 1 ? "zuletzt gestern" : "zuletzt vor " + d + " Tagen";
+  }
+
+  async function showList() {
+    $("setup").hidden = true; $("opts").hidden = false; $("sub").hidden = false;
+    var box = $("list"); box.hidden = false; box.innerHTML = "<p class='muted'>Lade …</p>";
+    var cat;
+    try { cat = await (await fetch("catalog.json", { cache: "no-cache" })).json(); }
+    catch (e) { box.innerHTML = "<p class='muted'>Übersicht konnte nicht geladen werden. Bitte später noch einmal versuchen.</p>"; return; }
+    box.innerHTML = cat.subjects.map(function (s) {
+      return "<h2>" + esc(s.name) + "</h2><div class='grid'>" + s.items.map(function (it) {
+        var last = when(+get("lm-last-" + it.pack));
+        return "<a class='tile' style='--c:" + esc(s.color) + "' href='app.html?p=" + encodeURIComponent(it.pack) +
+          "' data-p='" + esc(it.pack) + "'><b>" + esc(it.title) + "</b>" + (it.sub ? "<span>" + esc(it.sub) + "</span>" : "") +
+          (last ? "<em>" + last + "</em>" : "") + "</a>";
+      }).join("") + "</div>";
+    }).join("");
+    box.querySelectorAll("a.tile").forEach(function (a) {
+      a.addEventListener("click", function () { set("lm-last-" + a.dataset.p, String(Date.now())); });
+    });
+    // Alle Pakete einmal laden, damit sie auch ohne Internet funktionieren.
+    cat.subjects.forEach(function (s) { s.items.forEach(function (it) { fetch("packs/" + it.pack + ".enc").catch(function () {}); }); });
+  }
+
+  async function tryKey(text) {
+    say("Prüfe …");
+    try { await LM.setKey(text); say(""); stopCam(); showList(); return true; }
+    catch (e) { say(e.message || "Das hat nicht geklappt.", true); return false; }
+  }
+
+  // Kamera-Scan
+  var stream = null, busy = false;
+  function stopCam() {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null; $("cam").style.display = "none"; $("scan").hidden = false;
+  }
+  $("stop").onclick = stopCam;
+  $("scan").onclick = async function () {
+    say("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say("Kamera ist hier nicht verfügbar. Bitte den Schlüssel einfügen.", true); return; }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
+    catch (e) { say("Kein Zugriff auf die Kamera. Bitte erlauben oder den Schlüssel einfügen.", true); return; }
+    var v = $("vid"); v.srcObject = stream; await v.play().catch(function () {});
+    $("cam").style.display = "block"; $("scan").hidden = true;
+    var cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+    (function tick() {
+      if (!stream) return;
+      if (v.readyState >= 2 && window.jsQR && !busy) {
+        var w = v.videoWidth, h = v.videoHeight, sc = Math.min(1, 720 / Math.max(w, h));
+        cv.width = w * sc | 0; cv.height = h * sc | 0;
+        cx.drawImage(v, 0, 0, cv.width, cv.height);
+        var r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: "dontInvert" });
+        if (r && LM.clean(r.data)) { busy = true; tryKey(r.data).then(function () { busy = false; }); }
+      }
+      requestAnimationFrame(tick);
+    })();
+  };
+  $("ok").onclick = function () { tryKey($("ta").value); };
+  $("reload").onclick = function () { location.reload(); };
+  $("reset").onclick = function () {
+    if (confirm("Den Schlüssel auf diesem Gerät löschen? Danach muss es neu eingerichtet werden.")) { LM.forget(); location.reload(); }
+  };
+
+  window.addEventListener("hashchange", function () { if (/#k=/.test(location.hash)) location.reload(); });
+  (async function init() {
+    if (!LM.supported) { document.querySelector("main").innerHTML = "<p>Dieses Gerät wird leider nicht unterstützt.</p>"; return; }
+    var fromLink = /#k=/.test(location.hash) ? location.hash : null;
+    if (fromLink) history.replaceState(null, "", location.pathname + location.search);
+    if (!fromLink && LM.key()) { showList(); return; }
+    $("sub").hidden = true; $("setup").hidden = false;
+    if (fromLink) tryKey(fromLink);
+  })();
+})();
+</script>
+</body>
+</html>

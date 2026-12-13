@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv("LM_KEYSTORE")
+
+android {
+    namespace 'de.lernmaschine.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.lernmaschine.k1'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("LM_KS_PASS")
+                keyAlias 'lernmaschine'
+                keyPassword System.getenv("LM_KS_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
